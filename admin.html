@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -417,6 +417,14 @@ body{font-family:'Inter',sans-serif;background:var(--bk);color:var(--wh);min-hei
                 <div id="art-video3-preview" style="display:none;margin-bottom:14px;border-radius:8px;overflow:hidden;background:var(--d3)"></div>
               </div>
 
+                            <!-- PIN TO TOP -->
+              <div class="form-row">
+                <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;background:rgba(239,1,7,.08);border:1px solid rgba(239,1,7,.35);border-radius:8px;padding:12px 14px">
+                  <input type="checkbox" id="art-pinned" style="margin-top:3px;width:18px;height:18px">
+                  <span><b style="color:var(--wh)">📌 Pin to top of the home page</b><br>
+                  <span style="color:var(--gr);font-size:12px">Makes this the big lead story under "Top stories" until you untick it. Only one story can be pinned: pinning this one unpins the previous one. Leave it off and the newest article leads automatically.</span></span>
+                </label>
+              </div>
               <!-- VIDEO -->
               <div class="form-row">
                 <div class="field2">
@@ -2108,11 +2116,16 @@ document.getElementById('addArtBtn').addEventListener('click', function() {
       video2:getVal('art-video2'), video3:getVal('art-video3'),
       excerpt:excerpt, body:body, video:video, seoTitle:getVal('art-seotitle')
     });
+    var _pinOn = !!(document.getElementById('art-pinned') || {}).checked;
+    state.articles[artIdx].pinned = _pinOn;
+    if (_pinOn) gdUnpinOthers(state.articles[artIdx].id);
     showMsg('art-msg', '\u2705 Article updated on site!');
     cancelEditArticle();
   } else {
     var newArt = {id:Date.now(),title:title,cat:cat,author:author,date:date,image:image,imageCaption:getVal('art-img-cap'),image2:getVal('art-image2'),image2Caption:getVal('art-image2-cap'),image3:getVal('art-image3'),image3Caption:getVal('art-image3-cap'),image4:getVal('art-image4'),image4Caption:getVal('art-image4-cap'),video2:getVal('art-video2'),video3:getVal('art-video3'),excerpt:excerpt,body:body,video:video};
     newArt.seoTitle = getVal('art-seotitle');
+    newArt.pinned = !!(document.getElementById('art-pinned') || {}).checked;
+    if (newArt.pinned) gdUnpinOthers(newArt.id);
     state.articles.unshift(newArt);
     clearArtForm();
     showMsg('art-msg', '\u2705 Article added \u2014 sending newsletter\u2026');
@@ -2190,6 +2203,7 @@ function editArticle(artIdx) {
   setVal('art-seotitle', art.seoTitle || '');
   setVal('art-body',    art.body          || '');
   setVal('art-video',   art.video         || '');
+  var _pinEl = document.getElementById('art-pinned'); if (_pinEl) _pinEl.checked = !!art.pinned;
   // Clear video preview when loading a different article
   var vp = document.getElementById('art-video-preview');
   if (vp) { vp.innerHTML = ''; vp.style.display = 'none'; }
@@ -2247,7 +2261,13 @@ function cancelEditArticle() {
   if (cancelBtn2)cancelBtn2.style.display = 'none';
 }
 
+// Only one story can be pinned as the home page lead.
+function gdUnpinOthers(id) {
+  (state.articles || []).forEach(function(x) { if (String(x.id) !== String(id) && x.pinned) x.pinned = false; });
+}
+
 function clearArtForm() {
+  var _pc = document.getElementById('art-pinned'); if (_pc) _pc.checked = false;
   ['art-title','art-author','art-image','art-excerpt','art-body','art-video','art-seotitle'].forEach(function(id) {
     var el = document.getElementById(id);
     if (el) el.value = '';
@@ -2297,7 +2317,7 @@ function renderArticleTable() {
     (function(art){ shareBtn.addEventListener('click', function() { showShareModal(art.id, art.title); }); })(a);
     var td1 = document.createElement('td');
     td1.style.cssText = 'color:var(--wh);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-    td1.textContent = a.title || 'Untitled';
+    td1.textContent = (a.pinned ? '\ud83d\udccc ' : '') + (a.title || 'Untitled');
     var td2 = document.createElement('td');
     td2.innerHTML = '<span class="badge badge-red">' + esc(a.cat||'') + '</span>';
     var td3 = document.createElement('td');

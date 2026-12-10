@@ -173,6 +173,18 @@ async function main() {
   var stateTag = '\n<script>window.__PRELOADED_STATE__=' + JSON.stringify(stateData) + ';</script>\n';
   html = html.replace('</head>', stateTag + '</head>');
 
+  // ── 1b. Pre-render the home page sections ─────────────────
+  // home-render.js is the same code the browser runs, so the HTML Google sees
+  // is identical to what visitors get. A failure here just leaves the div
+  // empty and the page fills it in itself, so it can never break the build.
+  try {
+    var GDHome = require('./home-render.js');
+    html = replaceDivInnerById(html, 'hv3Root', GDHome.build(data));
+    html = replaceDivInnerById(html, 'hv3Strip', GDHome.strip(data));
+    console.log('[SSG] Home sections pre-rendered');
+  } catch (e) {
+    console.log('[SSG] Home pre-render skipped: ' + e.message);
+  }
   // ── 2. Pre-render featured grid (top 9 articles) ──────────
   var featuredHTML = articles.filter(function(a) { return !isArchive(a); }).slice(0, 9).map(renderCard).join('')
     || '<div style="color:var(--gr);font-size:13px;padding:20px 0">No articles yet.</div>';
