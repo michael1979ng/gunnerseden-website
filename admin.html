@@ -2118,6 +2118,7 @@ document.getElementById('addArtBtn').addEventListener('click', function() {
     });
     var _pinOn = !!(document.getElementById('art-pinned') || {}).checked;
     state.articles[artIdx].pinned = _pinOn;
+    state.articles[artIdx].updated = new Date().toISOString();
     if (_pinOn) gdUnpinOthers(state.articles[artIdx].id);
     showMsg('art-msg', '\u2705 Article updated on site!');
     cancelEditArticle();
