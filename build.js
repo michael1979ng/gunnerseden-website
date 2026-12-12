@@ -55,6 +55,13 @@ function slugify(title) {
   return s;
 }
 
+// Clean article address. Pages exist under /news/<slug>/ once the static build has run;
+// until then (or if it failed) links fall back to the old /?article=<slug> form.
+var STATIC_SLUGS = null;
+function articleUrl(slug) {
+  return STATIC_SLUGS && STATIC_SLUGS[slug] ? '/news/' + slug + '/' : '/?article=' + slug;
+}
+
 // Replace the inner content of a <div id="..."> by counting nested div depth,
 // rather than a fixed-shape regex — article card HTML nests divs unpredictably,
 // so a naive regex either fails to match or matches far more than intended.
@@ -122,7 +129,7 @@ var CAT_ROUTE = {
 function renderCard(art) {
   var slug = slugify(art.title);
   return '<div class="card" onclick="openArticle(\'' + esc(slug) + '\')" style="cursor:pointer">'
-    + '<a href="/?article=' + esc(slug) + '" onclick="event.preventDefault()" '
+    + '<a href="' + esc(articleUrl(slug)) + '" onclick="event.preventDefault()" '
     + 'aria-label="' + esc(art.title) + '" style="display:none"></a>'
     + '<div class="card-img">'
     + (art.image ? '<img src="' + esc(art.image) + '" alt="' + esc(art.title) + '" loading="lazy">' : '')
@@ -147,6 +154,30 @@ async function main() {
     throw new Error('Template not found: ' + TEMPLATE);
   }
   var html = fs.readFileSync(TEMPLATE, 'utf8');
+
+  // ── 4b. Static article pages: one real page per article at /news/<slug>/ ──
+  // Built in memory first; the old folder is only replaced when the whole set came out
+  // sane, so a bug here can never leave the site without its article pages.
+  var staticPages = null;
+  try {
+    var GDStatic = require('./static-render.js');
+    var built = GDStatic.buildAll(data);
+    if (!built.pages.length || built.pages.length < articles.length * 0.8) throw new Error('only ' + built.pages.length + ' of ' + articles.length + ' pages rendered');
+    fs.rmSync('news', { recursive: true, force: true });
+    fs.mkdirSync('news', { recursive: true });
+    STATIC_SLUGS = {};
+    built.pages.forEach(function(p) {
+      fs.mkdirSync('news/' + p.slug, { recursive: true });
+      fs.writeFileSync('news/' + p.slug + '/index.html', p.html, 'utf8');
+      STATIC_SLUGS[p.slug] = p;
+    });
+    staticPages = built.pages;
+    console.log('[SSG] Written ' + built.pages.length + ' static article pages (' + built.pages.filter(function(p) { return p.thin; }).length + ' thin / noindex)');
+  } catch (e) {
+    console.log('[SSG] Static pages skipped: ' + e.message);
+    if (!fs.existsSync('news')) fs.mkdirSync('news', { recursive: true });
+  }
+
 
   // ── 1. Inject pre-baked state ─────────────────────────────
   // Strip any previously-injected state tag(s) first — without this, every
@@ -179,6 +210,7 @@ async function main() {
   // empty and the page fills it in itself, so it can never break the build.
   try {
     var GDHome = require('./home-render.js');
+    GDHome.cleanUrls = !!STATIC_SLUGS;
     html = replaceDivInnerById(html, 'hv3Root', GDHome.build(data));
     html = replaceDivInnerById(html, 'hv3Strip', GDHome.strip(data));
     console.log('[SSG] Home sections pre-rendered');
@@ -242,7 +274,10 @@ async function main() {
       var parts = date.split('-');
       date = parts[2] + '-' + parts[1] + '-' + parts[0];
     }
-    urls.push('  <url><loc>' + SITE_URL + '/?article=' + slug + '</loc><lastmod>' + date + '</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>');
+    var sp = STATIC_SLUGS && STATIC_SLUGS[slug];
+    if (STATIC_SLUGS && !sp) return;
+    if (sp && sp.lastmod) date = sp.lastmod;
+    urls.push('  <url><loc>' + SITE_URL + articleUrl(slug) + '</loc><lastmod>' + date + '</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>');
   });
   urls.splice(1, 0, '  <url><loc>' + SITE_URL + '/archive.html</loc><lastmod>' + today + '</lastmod><changefreq>daily</changefreq><priority>0.6</priority></url>');
   var sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -260,7 +295,7 @@ async function main() {
     if (!slug) return;
     var label = monthLabel(parseArticleDate(a.date));
     if (!groups[label]) { groups[label] = []; order.push(label); }
-    groups[label].push('<li><a href="/?article=' + slug + '">' + esc(a.title) + '</a></li>');
+    groups[label].push('<li><a href="' + articleUrl(slug) + '">' + esc(a.title) + '</a></li>');
   });
   var archiveHtml = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>All Arsenal Articles | Gunners Den Archive</title>'

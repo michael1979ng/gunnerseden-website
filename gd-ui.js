@@ -67,7 +67,7 @@
   function slug(h, a) { return h.slug ? h.slug(a.title) : String(a.id); }
   function link(h, a, cls, inner) {
     var s = slug(h, a);
-    return '<a class="' + cls + '" href="/?article=' + esc(s) + '" onclick="openArticle(\'' + esc(s) + '\');return false">' + inner + '</a>';
+    return '<a class="' + cls + '" href="/news/' + esc(s) + '/" onclick="openArticle(\'' + esc(s) + '\');return false">' + inner + '</a>';
   }
   function cut(s, n) {
     s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();

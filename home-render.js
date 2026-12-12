@@ -82,9 +82,11 @@
       (eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"') + '>';
   }
 
+  // true: article links are the clean /news/<slug>/ pages (build.js sets false if they could not be built)
+  var cleanUrls = true;
   function link(a, cls, inner) {
     var s = slugify(a.title);
-    return '<a class="' + cls + '" href="/?article=' + esc(s) + '" onclick="openArticle(\'' + esc(s) + '\');return false">' + inner + '</a>';
+    return '<a class="' + cls + '" href="' + (cleanUrls === false ? '/?article=' : '/news/') + esc(s) + (cleanUrls === false ? '' : '/') + '" onclick="openArticle(\'' + esc(s) + '\');return false">' + inner + '</a>';
   }
 
   function cat(a) { return '<span class="hv3-cat">' + esc(a.cat || 'News') + '</span>'; }
@@ -249,5 +251,6 @@
     return h;
   }
 
-  return { build: build, strip: strip, plan: plan, pickFixtures: pickFixtures, slugify: slugify, isArchive: isArchive };
+  return { build: build, strip: strip, plan: plan, pickFixtures: pickFixtures, slugify: slugify, isArchive: isArchive,
+    get cleanUrls() { return cleanUrls; }, set cleanUrls(v) { cleanUrls = v; } };
 });
