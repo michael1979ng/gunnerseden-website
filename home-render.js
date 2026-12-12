@@ -149,8 +149,13 @@
     var grid = pickNext(3, true);
     var list = pickNext(5, false);
 
-    // the newest three Opinion pieces, even if one is also the lead story (the section must always show them)
-    var stands = live.filter(function (a) { return a.cat === 'Opinion'; }).slice(0, 3);
+    // From the stands: the newest three opinion pieces, picked automatically. Any article filed
+    // under a category containing "Opinion" (Opinion, Player Opinion...) or titled "Opinion: ..."
+    // qualifies, newest first by date then by id, and even if it is also the lead story.
+    function isOpinion(a) { return /opinion/i.test(a.cat || '') || /^\s*opinion\s*[:\-\u2013\u2014]/i.test(a.title || ''); }
+    var stands = live.filter(isOpinion).sort(function (a, b) {
+      return String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.id) || 0) - (Number(a.id) || 0));
+    }).slice(0, 3);
     function byCat(re, n) {
       return live.filter(function (a) { return re.test(a.cat || '') && a.image; }).slice(0, n);
     }

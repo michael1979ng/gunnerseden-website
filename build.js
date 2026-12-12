@@ -256,6 +256,21 @@ async function main() {
     console.log('[SSG] JS minify: ' + before + ' -> ' + html.length + ' bytes');
   }
 
+  // ── 3b. Stamp the shared scripts with a content hash ──────
+  // GitHub Pages lets browsers keep /home-render.js for 4 hours. Without a changing
+  // address, a visitor keeps running the old renderer after a fix goes live (the page
+  // is rebuilt correctly, then re-drawn by the stale script). A hash in the address
+  // changes only when the file changes, so every fix reaches everyone on the next build.
+  try {
+    var crypto = require('crypto');
+    ['home-render.js', 'gd-ui.js'].forEach(function (name) {
+      if (!fs.existsSync(name)) return;
+      var h = crypto.createHash('md5').update(fs.readFileSync(name)).digest('hex').slice(0, 8);
+      var re = new RegExp('(src="/' + name.replace('.', '\\.') + ')(\\?v=[^"]*)?(")', 'g');
+      html = html.replace(re, '$1?v=' + h + '$3');
+    });
+  } catch (e) { console.warn('[SSG] Script stamping skipped: ' + e.message); }
+
   // ── 4. Write index.html ───────────────────────────────────
   fs.writeFileSync(OUT_HTML, html, 'utf8');
   console.log('[SSG] Written ' + OUT_HTML);
