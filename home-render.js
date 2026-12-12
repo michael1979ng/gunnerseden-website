@@ -149,7 +149,8 @@
     var grid = pickNext(3, true);
     var list = pickNext(5, false);
 
-    var stands = live.filter(function (a) { return a.cat === 'Opinion' && free(a); }).slice(0, 3);
+    // the newest three Opinion pieces, even if one is also the lead story (the section must always show them)
+    var stands = live.filter(function (a) { return a.cat === 'Opinion'; }).slice(0, 3);
     function byCat(re, n) {
       return live.filter(function (a) { return re.test(a.cat || '') && a.image; }).slice(0, n);
     }
@@ -215,7 +216,7 @@
     }
     h += '</div>';
 
-    // 4) from the stands: newest opinion pieces not already shown above
+    // 4) from the stands: the newest opinion pieces
     if (p.stands.length) {
       h += '<section class="hv3-band"><div class="hv3-wrap">' + sec('From the stands') + '<div class="hv3-ops">' +
         p.stands.map(function (a) {
