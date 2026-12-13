@@ -3069,11 +3069,23 @@ document.getElementById('lb-image-input').addEventListener('change', async funct
   status.textContent = 'Uploading...';
   status.style.color = 'var(--gr)';
 
+  // Some browsers/Windows report an empty or wrong type for .avif/.jfif/.webp files, so work it out from the extension
+  var ftype = file.type || '';
+  if (!/^image\//.test(ftype)) {
+    var fext = (file.name.split('.').pop() || '').toLowerCase();
+    var tmap = { avif:'image/avif', jpg:'image/jpeg', jpeg:'image/jpeg', jfif:'image/jpeg', png:'image/png', gif:'image/gif', webp:'image/webp', bmp:'image/bmp' };
+    if (tmap[fext]) ftype = tmap[fext];
+  }
+  if (!/^image\//.test(ftype)) {
+    status.textContent = '\u26A0\uFE0F That file is not a recognised image (' + (file.name.split('.').pop() || 'unknown') + '). Use JPG, PNG, WebP or AVIF.';
+    status.style.color = 'var(--red)';
+    return;
+  }
   var token = getGistToken();
   try {
     var r = await fetch(WORKER_URL + '/upload', {
       method: 'POST',
-      headers: { 'Content-Type': file.type, 'X-Admin-Key': token },
+      headers: { 'Content-Type': ftype, 'X-Admin-Key': token },
       body: file,
       signal: AbortSignal.timeout(30000)
     });
