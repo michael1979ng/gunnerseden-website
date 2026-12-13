@@ -730,7 +730,7 @@ body{font-family:'Inter',sans-serif;background:var(--bk);color:var(--wh);min-hei
                   <button type="button" id="lb-social-cfg-toggle" style="background:none;border:none;color:var(--gold);font-size:11px;cursor:pointer;text-decoration:underline">Configure</button>
                 </div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap" id="lb-platform-checks">
-                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px"><input type="checkbox" id="lbs-twitter"  onchange="saveSocialCfg()"> 𝕏 Twitter</label>
+                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px"><input type="checkbox" id="lbs-telegram"  onchange="saveSocialCfg()"> ✈️ Telegram</label>
                   <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px"><input type="checkbox" id="lbs-facebook" onchange="saveSocialCfg()"> 📘 Facebook</label>
                   <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px"><input type="checkbox" id="lbs-threads"  onchange="saveSocialCfg()"> 🧵 Threads</label>
                   <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px"><input type="checkbox" id="lbs-bluesky"  onchange="saveSocialCfg()"> 🦋 Bluesky</label>
@@ -739,9 +739,9 @@ body{font-family:'Inter',sans-serif;background:var(--bk);color:var(--wh);min-hei
                 <div id="lb-social-results" style="display:none;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"></div>
                 <!-- Config form (hidden by default) -->
                 <div id="lb-social-cfg" style="display:none;margin-top:14px;background:var(--d3);border-radius:8px;padding:16px;border:1px solid var(--bdr)">
-                  <p style="font-size:12px;color:var(--gr);margin-bottom:12px">Worker URL is set after you deploy the Cloudflare Worker. The secret must match the <code>GD_SECRET</code> you set in Worker Secrets.</p>
+                  <p style="font-size:12px;color:var(--gr);margin-bottom:12px">The Worker address is filled in for you. Type the same phrase you saved as <code>GD_SECRET</code> in Cloudflare, then press Save Config. Each platform only posts once its keys are added to the Worker. X is not in this list because X now charges for every automated post; use the X button under each update instead.</p>
                   <div class="form-row cols2">
-                    <div class="field2"><label>Cloudflare Worker URL</label><input type="url" id="lbs-worker-url" placeholder="https://gunnersden.net/post-social" style="font-family:monospace;font-size:12px"></div>
+                    <div class="field2"><label>Cloudflare Worker URL</label><input type="url" id="lbs-worker-url" placeholder="https://share.gunnersden.net/post-social" style="font-family:monospace;font-size:12px"></div>
                     <div class="field2"><label>Shared Secret (GD_SECRET)</label><input type="password" id="lbs-secret" placeholder="your-secret-phrase" style="font-family:monospace;font-size:12px"></div>
                   </div>
                   <button class="btn btn-gold" style="font-size:12px;padding:7px 16px" onclick="saveSocialCfg();this.textContent='✅ Saved!';setTimeout(()=>this.textContent='Save Config',1500)">Save Config</button>
@@ -2149,7 +2149,7 @@ document.getElementById('addArtBtn').addEventListener('click', function() {
     // live blog already uses, gated by its own "Also auto-post new articles"
     // checkbox so this can be turned on independently of live blog posting.
     var socialCfg = getSocialCfg();
-    var socialPlatforms = ['twitter','facebook','threads','bluesky'].filter(function(p) { return socialCfg.platforms && socialCfg.platforms[p]; });
+    var socialPlatforms = ['telegram','facebook','threads','bluesky'].filter(function(p) { return socialCfg.platforms && socialCfg.platforms[p]; });
     if (socialCfg.articles && socialCfg.workerUrl && socialPlatforms.length) {
       var artUrl  = 'https://gunnersden.net/?article=' + newArt.id;
       var postText = '\ud83d\udcf0 ' + newArt.title
@@ -3174,7 +3174,7 @@ document.getElementById('postUpdateBtn').addEventListener('click', async functio
 
   // Social auto-post
   var cfg = getSocialCfg();
-  var platforms = ['twitter','facebook','threads','bluesky'].filter(function(p) { return cfg.platforms[p]; });
+  var platforms = ['telegram','facebook','threads','bluesky'].filter(function(p) { return (cfg.platforms || {})[p]; });
   if (platforms.length && cfg.workerUrl) {
     var typeEmojis = {goal:'\u26bd',red:'\ud83d\udfe5',yellow:'\ud83d\udfe8',sub:'\ud83d\udd04',whistle:'\ud83d\udd34',var:'\ud83d\udcfa',breaking:'\ud83d\udea8',update:'\ud83d\udcdd'};
     var emoji = typeEmojis[type] || '\ud83d\udcdd';
@@ -4586,7 +4586,7 @@ function saveSocialCfg() {
     workerUrl: (document.getElementById('lbs-worker-url') || {}).value || getSocialCfg().workerUrl || '',
     secret:    (document.getElementById('lbs-secret')     || {}).value || getSocialCfg().secret    || '',
     platforms: {
-      twitter:  !!(document.getElementById('lbs-twitter')  || {}).checked,
+      telegram: !!(document.getElementById('lbs-telegram') || {}).checked,
       facebook: !!(document.getElementById('lbs-facebook') || {}).checked,
       threads:  !!(document.getElementById('lbs-threads')  || {}).checked,
       bluesky:  !!(document.getElementById('lbs-bluesky')  || {}).checked
@@ -4600,10 +4600,10 @@ function loadSocialCfg() {
   var cfg = getSocialCfg();
   var wu  = document.getElementById('lbs-worker-url');
   var sec = document.getElementById('lbs-secret');
-  if (wu  && cfg.workerUrl) wu.value  = cfg.workerUrl;
+  if (wu) wu.value = cfg.workerUrl || 'https://share.gunnersden.net/post-social';
   if (sec && cfg.secret)    sec.value = cfg.secret;
   var p = cfg.platforms || {};
-  ['twitter','facebook','threads','bluesky'].forEach(function(id) {
+  ['telegram','facebook','threads','bluesky'].forEach(function(id) {
     var el = document.getElementById('lbs-' + id);
     if (el) el.checked = !!p[id];
   });
@@ -4629,7 +4629,7 @@ function showSocialResults(platforms, state, results) {
     }).join('') + '</div>';
     return;
   }
-  var labels = { twitter:'𝕏 Twitter', facebook:'📘 Facebook', threads:'🧵 Threads', bluesky:'🦋 Bluesky' };
+  var labels = { telegram:'✈️ Telegram', facebook:'📘 Facebook', threads:'🧵 Threads', bluesky:'🦋 Bluesky', twitter:'𝕏 X' };
   var anyFailed = false;
   el.innerHTML = platforms.map(function(p) {
     var r   = results[p] || '';
