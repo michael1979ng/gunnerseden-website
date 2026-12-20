@@ -1,5 +1,5 @@
 /* Gunners Den live-blog graphic generator.
-   Draws original 1080x1440 (3:4) match-event graphics on a canvas: no photos, no club crests.
+   Draws original 1080x1440 (3:4) match-event graphics on a canvas: no player photos; club badges are drawn when the teams are known.
    gdMakeGraphic({type, minute, home, away, hs, as, text, status}) -> Promise<Blob (image/jpeg)> */
 (function (global) {
   var W = 1080, H = 1440;
@@ -14,7 +14,8 @@
     red:      { label: 'RED CARD',    bg1: '#2a0508', bg2: '#0b0d12', ink: '#ffffff', accent: '#ff2a2a', stripe: '#ffffff' },
     yellow:   { label: 'YELLOW CARD', bg1: '#2b2606', bg2: '#0b0d12', ink: '#ffffff', accent: '#ffd400', stripe: '#ffffff' },
     var:      { label: 'VAR',         bg1: '#0f1c33', bg2: '#070b14', ink: '#ffffff', accent: '#4aa3ff', stripe: '#ffffff' },
-    breaking: { label: 'BREAKING',    bg1: '#111111', bg2: '#000000', ink: '#ffffff', accent: '#ef0107', stripe: '#ffffff' }
+    breaking: { label: 'BREAKING',    bg1: '#111111', bg2: '#000000', ink: '#ffffff', accent: '#ef0107', stripe: '#ffffff' },
+    update:   { label: 'UPDATE',      bg1: '#d4001c', bg2: '#7c0008', ink: '#ffffff', accent: '#ffffff', stripe: '#000000' }
   };
 
   function pickTheme(o) {
@@ -246,11 +247,160 @@
   // adds the two badge images (when the clubs are known) to the options object
   function prepare(o) {
     o = o || {};
-    return Promise.all([loadCrest(o.home || 'Arsenal'), loadCrest(o.away || '')]).then(function (r) {
+    var wantLogo = String(o.type || '').toLowerCase() === 'update';
+    return Promise.all([loadCrest(o.home || 'Arsenal'), loadCrest(o.away || ''), wantLogo ? loadLogo() : Promise.resolve(null)]).then(function (r) {
       var p = {}; for (var k in o) p[k] = o[k];
-      p._hc = r[0]; p._ac = r[1];
+      p._hc = r[0]; p._ac = r[1]; p._logo = r[2];
       return p;
     });
+  }
+  function minuteBadge(ctx, minuteIn, key) {
+    var minute = String(minuteIn || '').trim();
+    if (!minute) return;
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    var bw = 230, bh = 120, bx = W - bw - 50, by = 60;
+    ctx.beginPath();
+    ctx.moveTo(bx + 24, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw - 24, by + bh); ctx.lineTo(bx, by + bh);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = (key === 'goal' || key === 'ft' || key === 'update') ? '#c3000a' : '#111';
+    var mpx = fitFont(ctx, minute, '700', bw - 60, 84, 40);
+    ctx.font = '700 ' + mpx + 'px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(minute, bx + bw / 2, by + bh / 2 + 4);
+    ctx.restore();
+  }
+  function brandBar(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    ctx.fillRect(0, H - 120, W, 120);
+    ctx.fillStyle = '#ef0107'; ctx.fillRect(0, H - 120, W, 8);
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff'; ctx.font = '700 54px ' + FONT;
+    ctx.fillText('GUNNERS', 60, H - 56);
+    var gw = ctx.measureText('GUNNERS ').width;
+    ctx.fillStyle = '#ef0107'; ctx.fillText('DEN', 60 + gw, H - 56);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.globalAlpha = .85;
+    ctx.font = '600 34px ' + FONT;
+    ctx.fillText('LIVE  \u2022  GUNNERSDEN.NET', W - 50, H - 56);
+    ctx.restore();
+  }
+
+  /* ---------- the Gunners Den logo, lifted out of logo.jpg as a white watermark ---------- */
+  var logoP = null;
+  function loadLogo() {
+    if (logoP) return logoP;
+    logoP = new Promise(function (res) {
+      var im = new Image(), done = false;
+      var t = setTimeout(function () { if (!done) { done = true; res(null); } }, 5000);
+      im.onerror = function () { if (!done) { done = true; clearTimeout(t); res(null); } };
+      im.onload = function () {
+        if (done) return; done = true; clearTimeout(t);
+        try {
+          var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+          var x = c.getContext('2d'); x.drawImage(im, 0, 0);
+          var d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+          var minX = c.width, minY = c.height, maxX = 0, maxY = 0;
+          for (var yy = 0; yy < c.height; yy++) {
+            for (var xx = 0; xx < c.width; xx++) {
+              var i = (yy * c.width + xx) * 4;
+              var lum = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+              var a = Math.max(0, Math.min(1, (lum - 175) / 60));
+              p[i] = 255; p[i + 1] = 255; p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
+              if (a > 0.5) { if (xx < minX) minX = xx; if (xx > maxX) maxX = xx; if (yy < minY) minY = yy; if (yy > maxY) maxY = yy; }
+            }
+          }
+          x.putImageData(d, 0, 0);
+          if (maxX <= minX || maxY <= minY) return res(null);
+          // keep only the big GD mark: if a small block of wording sits below a clear gap, cut it off
+          var rows = [], total = maxY - minY + 1;
+          for (var ry = minY; ry <= maxY; ry++) { var cnt = 0; for (var rx = minX; rx <= maxX; rx++) { if (p[(ry * c.width + rx) * 4 + 3] > 128) cnt++; } rows.push(cnt); }
+          var gapStart = -1, run = 0;
+          for (var gi = Math.floor(total * 0.4); gi < total; gi++) {
+            if (rows[gi] === 0) { if (!run) gapStart = gi; run++; if (run >= 6) break; } else if (run >= 6) { break; } else { run = 0; gapStart = -1; }
+          }
+          if (run >= 6 && gapStart > 0) {
+            var below = 0; for (var bi = gapStart; bi < total; bi++) below += rows[bi] > 0 ? 1 : 0;
+            if (below < total * 0.35) maxY = minY + gapStart - 1;
+          }
+          var out = document.createElement('canvas'); out.width = maxX - minX + 1; out.height = maxY - minY + 1;
+          out.getContext('2d').drawImage(c, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+          res(out);
+        } catch (e) { res(null); }
+      };
+      im.src = global.GD_LOGO_URL || '/logo.jpg';
+    }).then(function (l) { if (!l) logoP = null; return l; });
+    return logoP;
+  }
+
+  function initials(name) {
+    var w = String(name || '').replace(/[^A-Za-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return '?';
+    return (w.length === 1 ? w[0].substring(0, 3) : w.slice(0, 3).map(function (q) { return q.charAt(0); }).join('')).toUpperCase();
+  }
+  function crestOrInitials(ctx, img, name, cx, cy, size) {
+    if (img) { drawCrest(ctx, img, cx, cy, size); return; }
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = 'rgba(255,255,255,.94)';
+    ctx.beginPath(); ctx.arc(cx, cy, size * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#8f0009'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var t = initials(name), px = fitFont(ctx, t, '700', size * 0.9, 150, 50);
+    ctx.font = '700 ' + px + 'px ' + FONT;
+    ctx.fillText(t, cx, cy + 6);
+    ctx.restore();
+  }
+
+  // the "Update" graphic: both club badges, the Gunners Den logo as a watermark, the score or the venue
+  function drawUpdate(ctx, o, th) {
+    var home = String(o.home || 'Arsenal'), away = String(o.away || 'Opponent');
+    if (o._logo) {
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      var lw = 1000, lh = lw * o._logo.height / o._logo.width;
+      ctx.drawImage(o._logo, (W - lw) / 2, 520 - lh / 2, lw, lh);
+      ctx.restore();
+    }
+    // top-left "live update" tag
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.32)';
+    ctx.beginPath(); ctx.moveTo(50, 64); ctx.lineTo(470, 64); ctx.lineTo(446, 160); ctx.lineTo(50, 160); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(92, 112, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '700 58px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('LIVE UPDATE', 124, 116);
+    ctx.restore();
+
+    var cy = 640, csz = 300, lx = 270, rx = 810;
+    crestOrInitials(ctx, o._hc, home, lx, cy, csz);
+    crestOrInitials(ctx, o._ac, away, rx, cy, csz);
+
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
+    ctx.font = '700 84px ' + FONT; ctx.globalAlpha = .95;
+    ctx.fillText('VS', W / 2, cy + 4);
+    ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
+    var hn = home.toUpperCase(), an = away.toUpperCase();
+    var npx = Math.min(fitFont(ctx, hn, '700', 440, 56, 28), fitFont(ctx, an, '700', 440, 56, 28));
+    ctx.font = '700 ' + npx + 'px ' + FONT;
+    ctx.fillText(hn, lx, 930); ctx.fillText(an, rx, 930);
+
+    var hasScore = o.hs !== undefined && o.hs !== '' && o.as !== undefined && o.as !== '';
+    if (hasScore) {
+      var st = String(o.hs) + ' \u2013 ' + String(o.as);
+      var spx = fitFont(ctx, st, '700', 760, 240, 110);
+      ctx.font = '700 ' + spx + 'px ' + FONT;
+      ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 20;
+      ctx.fillText(st, W / 2, 1190);
+    } else {
+      var venue = String(o.venue || '').trim().toUpperCase();
+      ctx.font = '600 ' + (venue ? 62 : 54) + 'px ' + FONT;
+      ctx.globalAlpha = .92;
+      ctx.fillText(venue || 'FOLLOW THE LIVE BLOG', W / 2, 1150);
+    }
+    ctx.restore();
+    minuteBadge(ctx, o.minute, 'update');
   }
   function draw(canvas, o) {
     var key = pickTheme(o), th = THEMES[key];
@@ -266,6 +416,8 @@
     var v = ctx.createRadialGradient(W * 0.6, H * 0.45, 200, W * 0.6, H * 0.45, 1000);
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+
+    if (key === 'update') { drawUpdate(ctx, o, th); brandBar(ctx); return canvas; }
 
     // big event artwork (centre)
     if (key === 'goal' || key === 'ft' || key === 'ht' || key === 'ko') {
@@ -299,22 +451,7 @@
     ctx.fillText(th.label, 0, 0);
     ctx.restore();
 
-    // minute badge
-    var minute = String(o.minute || '').trim();
-    if (minute) {
-      ctx.save();
-      ctx.fillStyle = '#ffffff';
-      var bw = 230, bh = 120, bx = W - bw - 50, by = 60;
-      ctx.beginPath();
-      ctx.moveTo(bx + 24, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw - 24, by + bh); ctx.lineTo(bx, by + bh);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = (key === 'goal' || key === 'ft') ? '#c3000a' : '#111';
-      var mpx = fitFont(ctx, minute, '700', bw - 60, 84, 40);
-      ctx.font = '700 ' + mpx + 'px ' + FONT;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(minute, bx + bw / 2, by + bh / 2 + 4);
-      ctx.restore();
-    }
+    minuteBadge(ctx, o.minute, key);
 
     // scoreline (right column)
     var hasScore = o.hs !== undefined && o.hs !== '' && o.as !== undefined && o.as !== '';
@@ -385,21 +522,7 @@
       ctx.restore();
     }
 
-    // footer brand bar
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.55)';
-    ctx.fillRect(0, H - 120, W, 120);
-    ctx.fillStyle = '#ef0107'; ctx.fillRect(0, H - 120, W, 8);
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#fff'; ctx.font = '700 54px ' + FONT;
-    ctx.fillText('GUNNERS', 60, H - 56);
-    var gw = ctx.measureText('GUNNERS ').width;
-    ctx.fillStyle = '#ef0107'; ctx.fillText('DEN', 60 + gw, H - 56);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.globalAlpha = .85;
-    ctx.font = '600 34px ' + FONT;
-    ctx.fillText('LIVE  \u2022  GUNNERSDEN.NET', W - 50, H - 56);
-    ctx.restore();
+    brandBar(ctx);
 
     return canvas;
   }

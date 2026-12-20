@@ -6,7 +6,7 @@
 <title>Gunners Den CMS</title>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8388193608953143" crossorigin="anonymous"></script>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="lb-graphics.js?v=1"></script>
+<script src="lb-graphics.js?v=2"></script>
 <script src="/clubs.js?v=1"></script>
 <style>.gd-crest{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px}.gd-adm-crests{margin-top:6px;font-size:12px;color:var(--gr);min-height:0}</style>
 <style>
@@ -716,20 +716,20 @@ body{font-family:'Inter',sans-serif;background:var(--bk);color:var(--wh);min-hei
               </div>
               <div class="form-row">
                 <div class="field2">
-                  <label>Default photo for Updates</label>
+                  <label>Your own photo for an Update (team news, line-up)</label>
                   <input type="file" id="lb-image-input" accept="image/*" style="font-size:12px">
                   <div id="lb-image-status" style="font-size:11px;color:var(--gr);margin-top:6px"></div>
                   <div id="lb-image-preview-wrap" style="display:none;margin-top:8px;position:relative;max-width:220px">
                     <img id="lb-image-preview" style="width:100%;border-radius:8px;display:block">
                     <button type="button" id="lb-image-remove" style="position:absolute;top:6px;right:6px;background:rgba(0,0,0,.7);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:13px">&#10005;</button>
-                    <div style="font-size:10px;color:var(--gr);margin-top:6px">📌 Used for every Update post until removed or replaced. Goals, subs, cards, VAR and whistle posts get their own auto-made graphic (below).</div>
+                    <div style="font-size:10px;color:var(--gr);margin-top:6px">📌 Used on your next Update post only, then Update posts go back to the auto graphic with both club badges. Goals, subs, cards, VAR and whistle posts always get their own graphic (below).</div>
                   </div>
                 </div>
               </div>
               <div class="form-row">
                 <div class="field2">
                   <label>Event graphic</label>
-                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;text-transform:none;letter-spacing:0;color:var(--wh,#fff)"><input type="checkbox" id="lb-autogfx" checked> Auto-create a graphic for goals, subs, cards, VAR and whistle posts</label>
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;text-transform:none;letter-spacing:0;color:var(--wh,#fff)"><input type="checkbox" id="lb-autogfx" checked> Auto-create a graphic for every post (Update posts get the club-badge graphic; a photo uploaded above replaces it)</label>
                   <input type="text" id="lb-gfx-text" maxlength="40" placeholder="Leave blank: the name is read from your update text. Type here only to override." style="margin-top:8px"><div id="lb-gfx-detected" style="font-size:12px;margin-top:6px;color:var(--gold,#c9a84c)"></div>
                   <div style="font-size:10px;color:var(--gr);margin-top:6px">The graphic uses the minute, the teams and the score above, and reads the player name from your update text (scorer, ON and OFF subs, carded player). Whistle posts show HALF TIME, FULL TIME or KICK OFF depending on the update text; to override a name, type it in the box above.</div>
                   <button type="button" id="lb-gfx-preview-btn" class="btn btn-ghost" style="margin-top:8px;font-size:12px">🎨 Preview graphic</button>
@@ -3051,7 +3051,7 @@ function refreshLBImageUI() {
   if (url) {
     img.src = url;
     wrap.style.display = 'block';
-    if (status) { status.textContent = '✅ Match photo active — attached to every update'; status.style.color = '#4caf50'; }
+    if (status) { status.textContent = '✅ Photo ready — it goes on your next Update post, then the auto graphic returns'; status.style.color = '#4caf50'; }
   } else {
     wrap.style.display = 'none';
     if (status) status.textContent = '';
@@ -3204,6 +3204,7 @@ function lbGfxParams() {
   return {
     type: type, minute: getVal('lb-min'), body: getVal('lb-body'),
     home: sc.home || tt[0] || 'Arsenal', away: sc.away || tt[1] || 'Opponent',
+    venue: getVal('lb-sub') || ((state.lb && state.lb.meta && state.lb.meta.subtitle) || ''),
     hs: hsc, as: asc, text: (document.getElementById('lb-gfx-text') || {}).value || ''
   };
 }
@@ -3230,7 +3231,7 @@ function lbUpdateGfxDetectedInner() {
   var el = document.getElementById('lb-gfx-detected');
   if (!el) return;
   var p = lbGfxParams();
-  if (p.type === 'update') { el.textContent = 'Update posts use your default photo, no graphic.'; return; }
+  if (p.type === 'update') { el.textContent = getLBMatchImage() ? 'Your uploaded photo will be used for this Update post.' : 'Update posts get an auto graphic with both club badges. Upload a photo above to use your own instead.'; return; }
   if (!document.getElementById('lb-autogfx').checked) { el.textContent = 'Auto graphic is off for this post.'; return; }
   var t = (p.text || '').trim();
   if (!t && typeof window.gdExtractGraphicText === 'function') t = window.gdExtractGraphicText(p);
@@ -3268,14 +3269,16 @@ document.getElementById('postUpdateBtn').addEventListener('click', async functio
     result: hsc + ' – ' + asc
   } : null;
   var gfxBox = document.getElementById('lb-autogfx');
-  if (type !== 'update' && gfxBox && gfxBox.checked && typeof window.gdMakeGraphic === 'function') {
+  var usedOwnPhoto = (type === 'update' && !!image);   // a photo you uploaded wins over the auto graphic
+  if (!usedOwnPhoto && gfxBox && gfxBox.checked && typeof window.gdMakeGraphic === 'function') {
     showMsg('lb-msg', '🎨 Creating graphic...');
     try { image = await lbMakeAndUploadGraphic(); }
-    catch (gerr) { showMsg('lb-msg', '⚠️ Graphic failed (' + gerr.message + ') — posting with the default photo instead.', true); }
+    catch (gerr) { showMsg('lb-msg', '⚠️ Graphic failed (' + gerr.message + ') — posting without it.', true); if (type === 'update') image = null; }
   }
   state.lb = state.lb || {};
   state.lb.posts = state.lb.posts || [];
   state.lb.posts.unshift({id:postId,minute:minute,type:type,body:body,image:image,score:scoreSnap,ts:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})});
+  if (usedOwnPhoto) { state.lb.matchImage = null; refreshLBImageUI(); }   // the uploaded photo is for one Update post, then the auto graphic returns
   setVal('lb-min',''); setVal('lb-body',''); setVal('lb-gfx-text','');
   document.getElementById('lb-hscore').value = '';
   document.getElementById('lb-ascore').value = '';
