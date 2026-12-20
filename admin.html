@@ -6,6 +6,7 @@
 <title>Gunners Den CMS</title>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8388193608953143" crossorigin="anonymous"></script>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="lb-graphics.js?v=1"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--red:#EF0107;--gold:#9C824A;--bk:#0a0a0a;--d1:#111;--d2:#181818;--d3:#222;--d4:#2a2a2a;--gr:#888;--gr2:#aaa;--wh:#fff;--bdr:rgba(255,255,255,0.08)}
@@ -713,17 +714,26 @@ body{font-family:'Inter',sans-serif;background:var(--bk);color:var(--wh);min-hei
               </div>
               <div class="form-row">
                 <div class="field2">
-                  <label>Photo (optional)</label>
+                  <label>Default photo for Updates</label>
                   <input type="file" id="lb-image-input" accept="image/*" style="font-size:12px">
                   <div id="lb-image-status" style="font-size:11px;color:var(--gr);margin-top:6px"></div>
                   <div id="lb-image-preview-wrap" style="display:none;margin-top:8px;position:relative;max-width:220px">
                     <img id="lb-image-preview" style="width:100%;border-radius:8px;display:block">
                     <button type="button" id="lb-image-remove" style="position:absolute;top:6px;right:6px;background:rgba(0,0,0,.7);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:13px">&#10005;</button>
-                    <div style="font-size:10px;color:var(--gr);margin-top:6px">📌 Attached to every update until removed or replaced</div>
+                    <div style="font-size:10px;color:var(--gr);margin-top:6px">📌 Used for every Update post until removed or replaced. Goals, subs, cards, VAR and whistle posts get their own auto-made graphic (below).</div>
                   </div>
                 </div>
               </div>
-              <!-- Social auto-post row -->
+              <div class="form-row">
+                <div class="field2">
+                  <label>Event graphic</label>
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;text-transform:none;letter-spacing:0;color:var(--wh,#fff)"><input type="checkbox" id="lb-autogfx" checked> Auto-create a graphic for goals, subs, cards, VAR and whistle posts</label>
+                  <input type="text" id="lb-gfx-text" maxlength="40" placeholder="Leave blank: the name is read from your update text. Type here only to override." style="margin-top:8px"><div id="lb-gfx-detected" style="font-size:12px;margin-top:6px;color:var(--gold,#c9a84c)"></div>
+                  <div style="font-size:10px;color:var(--gr);margin-top:6px">The graphic uses the minute, the teams and the score above, and reads the player name from your update text (scorer, ON and OFF subs, carded player). Whistle posts show HALF TIME, FULL TIME or KICK OFF depending on the update text; to override a name, type it in the box above.</div>
+                  <button type="button" id="lb-gfx-preview-btn" class="btn btn-ghost" style="margin-top:8px;font-size:12px">🎨 Preview graphic</button>
+                  <canvas id="lb-gfx-preview" style="display:none;margin-top:8px;width:220px;height:293px;border-radius:8px;border:1px solid var(--bdr)"></canvas>
+                </div>
+              </div>              <!-- Social auto-post row -->
               <div id="lb-social-row" style="border-top:1px solid var(--bdr);margin-top:14px;padding-top:14px">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
                   <span style="font-size:12px;color:var(--gr2);text-transform:uppercase;letter-spacing:1px">📡 Auto-post to social media</span>
@@ -3156,6 +3166,68 @@ document.getElementById('saveScoreBtn').addEventListener('click', function() {
   showMsg('lb-msg', '\u2705 Score updated!');
 });
 
+// ── EVENT GRAPHICS (goal, sub, cards, VAR, whistle) ──────────────────────────
+function lbGfxParams() {
+  var type   = getVal('lb-type') || 'update';
+  var hsc    = document.getElementById('lb-hscore').value.trim();
+  var asc    = document.getElementById('lb-ascore').value.trim();
+  var sc     = (state.lb && state.lb.score) || {};
+  if ((hsc === '' || asc === '') && sc.result) {
+    var m = String(sc.result).match(/(\d+)\D+(\d+)/);
+    if (m) { hsc = m[1]; asc = m[2]; }
+  }
+  return {
+    type: type, minute: getVal('lb-min'), body: getVal('lb-body'),
+    home: sc.home || 'Arsenal', away: sc.away || 'Opponent',
+    hs: hsc, as: asc, text: (document.getElementById('lb-gfx-text') || {}).value || ''
+  };
+}
+
+async function lbMakeAndUploadGraphic() {
+  var blob = await window.gdMakeGraphic(lbGfxParams());
+  var token = getGistToken();
+  var r = await fetch(WORKER_URL + '/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/jpeg', 'X-Admin-Key': token },
+    body: blob,
+    signal: AbortSignal.timeout(30000)
+  });
+  var json = null;
+  try { json = await r.json(); } catch (e) {}
+  if (r.ok && json && json.ok && json.url) return json.url;
+  throw new Error((json && json.error) || 'upload HTTP ' + r.status);
+}
+
+function lbUpdateGfxDetected() {
+  try { lbUpdateGfxDetectedInner(); } catch (e) {}
+}
+function lbUpdateGfxDetectedInner() {
+  var el = document.getElementById('lb-gfx-detected');
+  if (!el) return;
+  var p = lbGfxParams();
+  if (p.type === 'update') { el.textContent = 'Update posts use your default photo, no graphic.'; return; }
+  if (!document.getElementById('lb-autogfx').checked) { el.textContent = 'Auto graphic is off for this post.'; return; }
+  var t = (p.text || '').trim();
+  if (!t && typeof window.gdExtractGraphicText === 'function') t = window.gdExtractGraphicText(p);
+  el.textContent = t ? ('Name on graphic: ' + t.replace('|', '   |   OFF: ').replace(/^/, '')) : 'No name found in the update text. Type one above if you want it on the graphic.';
+}
+['lb-body', 'lb-type', 'lb-hscore', 'lb-ascore', 'lb-gfx-text', 'lb-autogfx'].forEach(function (id) {
+  var e = document.getElementById(id);
+  if (e) { e.addEventListener('input', lbUpdateGfxDetected); e.addEventListener('change', lbUpdateGfxDetected); }
+});
+lbUpdateGfxDetected();
+
+(function () {
+  var btn = document.getElementById('lb-gfx-preview-btn');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var cv = document.getElementById('lb-gfx-preview');
+    if (typeof window.gdDrawGraphic !== 'function') { showMsg('lb-msg', 'Graphic tool did not load. Hard-refresh the page (Ctrl+Shift+R).', true); return; }
+    var go = function () { window.gdDrawGraphic(cv, lbGfxParams()); cv.style.display = 'block'; };
+    if (document.fonts && document.fonts.load) { document.fonts.load('700 120px Oswald').then(go, go); } else { go(); }
+  });
+})();
+
 document.getElementById('postUpdateBtn').addEventListener('click', async function() {
   var minute = getVal('lb-min');
   var type   = getVal('lb-type') || 'update';
@@ -3170,10 +3242,16 @@ document.getElementById('postUpdateBtn').addEventListener('click', async functio
     away:   (state.lb && state.lb.score && state.lb.score.away)  || 'Opponent',
     result: hsc + ' – ' + asc
   } : null;
+  var gfxBox = document.getElementById('lb-autogfx');
+  if (type !== 'update' && gfxBox && gfxBox.checked && typeof window.gdMakeGraphic === 'function') {
+    showMsg('lb-msg', '🎨 Creating graphic...');
+    try { image = await lbMakeAndUploadGraphic(); }
+    catch (gerr) { showMsg('lb-msg', '⚠️ Graphic failed (' + gerr.message + ') — posting with the default photo instead.', true); }
+  }
   state.lb = state.lb || {};
   state.lb.posts = state.lb.posts || [];
   state.lb.posts.unshift({id:postId,minute:minute,type:type,body:body,image:image,score:scoreSnap,ts:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})});
-  setVal('lb-min',''); setVal('lb-body','');
+  setVal('lb-min',''); setVal('lb-body',''); setVal('lb-gfx-text','');
   document.getElementById('lb-hscore').value = '';
   document.getElementById('lb-ascore').value = '';
   renderLBPosts();
@@ -4525,7 +4603,14 @@ function showQuickShare(minute, type, body, postId, scoreSnap) {
   var platforms = [
     {
       id:    'qs-twitter',
-      label: '𝕏 Post on X',
+      label: '𝕏 Post on X (@TheGunnersD3n)',
+      color: '#000',
+      border:'#444',
+      url:   'https://twitter.com/intent/tweet?text=' + encText
+    },
+    {
+      id:    'qs-twitter2',
+      label: '𝕏 Post on X (@Gunnersd3n)',
       color: '#000',
       border:'#444',
       url:   'https://twitter.com/intent/tweet?text=' + encText
@@ -4562,6 +4647,7 @@ function showQuickShare(minute, type, body, postId, scoreSnap) {
       + 'font-size:13px;font-weight:500;cursor:pointer;font-family:Inter,sans-serif'
       + '">' + p.label + '</button>';
   }).join('');
+  btns.insertAdjacentHTML('beforeend', '<div style="flex-basis:100%;width:100%;font-size:11px;color:#888;margin-top:4px;line-height:1.4">X posts from whichever account is signed in on this browser. For the second X button, switch to @Gunnersd3n in X first, or use a Chrome profile signed in to that account.</div>');
 
   platforms.forEach(function(p) {
     document.getElementById(p.id).addEventListener('click', function() {

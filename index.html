@@ -296,6 +296,7 @@ textarea.fi{min-height:120px;resize:vertical}
 .lb-content{flex:1;min-width:0}
 .lb-text{font-size:14px;line-height:1.7;color:rgba(255,255,255,.88)}
 .lb-time{font-size:10px;color:#555;margin-top:5px}
+.lb-img{margin-top:10px}.lb-img a{display:inline-block}.lb-img img{display:block;width:340px;max-width:100%;height:auto;border-radius:10px;border:1px solid rgba(255,255,255,.1)}
 .lb-empty{padding:48px 24px;text-align:center;color:#444;font-size:14px}
 .lb-empty-icon{font-size:40px;margin-bottom:12px;opacity:.4}
 .lb-footer{padding:14px 24px;background:rgba(0,0,0,.3);text-align:center;font-size:11px;color:#555;border-top:1px solid rgba(255,255,255,.05)}
@@ -5364,6 +5365,7 @@ async function loadLiveBlog() {
             '<div class="lb-min"><div class="lb-min-num" style="color:' + color + '">' + (p.minute||'&mdash;') + '</div>' +
             '<div class="lb-min-tag" style="color:' + color + '">' + label + '</div></div>' +
             '<div class="lb-content"><div class="lb-text">' + icon + ' ' + p.body + '</div>' +
+            (p.image ? '<div class="lb-img"><a href="' + esc(p.image) + '" target="_blank" rel="noopener"><img src="' + esc(String(p.image).replace(/^http:\/\//,'https://')) + '" alt="" loading="lazy" decoding="async"></a></div>' : '') +
             (p.score ? '<div style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;background:rgba(239,1,7,.15);border:1px solid rgba(239,1,7,.35);border-radius:6px;padding:5px 14px;font-family:\'Oswald\',sans-serif">' +
               '<span style="font-size:13px;color:#ddd">' + esc(p.score.home) + '</span>' +
               '<span style="font-size:20px;font-weight:700;color:#EF0107;letter-spacing:2px">' + esc(p.score.result) + '</span>' +
