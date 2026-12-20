@@ -7,6 +7,8 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8388193608953143" crossorigin="anonymous"></script>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="lb-graphics.js?v=1"></script>
+<script src="/clubs.js?v=1"></script>
+<style>.gd-crest{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px}.gd-adm-crests{margin-top:6px;font-size:12px;color:var(--gr);min-height:0}</style>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--red:#EF0107;--gold:#9C824A;--bk:#0a0a0a;--d1:#111;--d2:#181818;--d3:#222;--d4:#2a2a2a;--gr:#888;--gr2:#aaa;--wh:#fff;--bdr:rgba(255,255,255,0.08)}
@@ -661,7 +663,7 @@ body{font-family:'Inter',sans-serif;background:var(--bk);color:var(--wh);min-hei
             </div>
             <div class="card-body">
               <div class="form-row cols2">
-                <div class="field2"><label>Blog Title</label><input type="text" id="lb-title" placeholder="LIVE: Arsenal vs Man City"></div>
+                <div class="field2"><label>Blog Title</label><input type="text" id="lb-title" placeholder="LIVE: Arsenal vs Man City"><div id="lb-title-crests" class="gd-adm-crests"></div></div>
                 <div class="field2"><label>Subtitle / Venue</label><input type="text" id="lb-sub" placeholder="Emirates Stadium · 17:30 BST"></div>
               </div>
               <button class="btn btn-red" id="saveBlogMetaBtn">Save Title</button>
@@ -673,9 +675,9 @@ body{font-family:'Inter',sans-serif;background:var(--bk);color:var(--wh);min-hei
             <div class="card-head"><h3>Pinned Score</h3></div>
             <div class="card-body">
               <div class="form-row cols3">
-                <div class="field2"><label>Home Team</label><input type="text" id="lb-home" placeholder="Arsenal"></div>
+                <div class="field2"><label>Home Team</label><input type="text" id="lb-home" placeholder="Arsenal"><div id="lb-home-crests" class="gd-adm-crests"></div></div>
                 <div class="field2"><label>Score</label><input type="text" id="lb-score" placeholder="0 – 0" style="text-align:center;font-family:'Oswald',sans-serif;font-size:18px;color:var(--gold)"></div>
-                <div class="field2"><label>Away Team</label><input type="text" id="lb-away" placeholder="Man City"></div>
+                <div class="field2"><label>Away Team</label><input type="text" id="lb-away" placeholder="Man City"><div id="lb-away-crests" class="gd-adm-crests"></div></div>
               </div>
               <div class="form-row">
                 <div class="field2"><label>Status</label><input type="text" id="lb-scorestatus" placeholder="67' or HT or FT"></div>
@@ -3166,19 +3168,42 @@ document.getElementById('saveScoreBtn').addEventListener('click', function() {
   showMsg('lb-msg', '\u2705 Score updated!');
 });
 
+// ── CLUB BADGE PREVIEW (title + home/away team) ──────────────────────────────
+(function () {
+  function bind(id, outId, fn) {
+    var i = document.getElementById(id), o = document.getElementById(outId);
+    if (!i || !o) return;
+    var last = null;
+    function up() {
+      try {
+        if (i.value === last) return; last = i.value;
+        var h = fn(i.value);
+        o.innerHTML = (h && h.indexOf('<img') > -1) ? h : '';
+      } catch (e) {}
+    }
+    i.addEventListener('input', up); i.addEventListener('change', up);
+    setInterval(up, 1500);   // the fields are also filled by code when the blog loads
+    up();
+  }
+  bind('lb-title', 'lb-title-crests', function (v) { return window.gdTextHtml ? window.gdTextHtml(v) : ''; });
+  bind('lb-home',  'lb-home-crests',  function (v) { return window.gdTeamHtml ? window.gdTeamHtml(v, false) : ''; });
+  bind('lb-away',  'lb-away-crests',  function (v) { return window.gdTeamHtml ? window.gdTeamHtml(v, false) : ''; });
+})();
+
 // ── EVENT GRAPHICS (goal, sub, cards, VAR, whistle) ──────────────────────────
 function lbGfxParams() {
   var type   = getVal('lb-type') || 'update';
   var hsc    = document.getElementById('lb-hscore').value.trim();
   var asc    = document.getElementById('lb-ascore').value.trim();
   var sc     = (state.lb && state.lb.score) || {};
+  var tt     = (window.gdTitleTeams ? window.gdTitleTeams(getVal('lb-title') || ((state.lb && state.lb.meta && state.lb.meta.title) || '')) : []);
   if ((hsc === '' || asc === '') && sc.result) {
     var m = String(sc.result).match(/(\d+)\D+(\d+)/);
     if (m) { hsc = m[1]; asc = m[2]; }
   }
   return {
     type: type, minute: getVal('lb-min'), body: getVal('lb-body'),
-    home: sc.home || 'Arsenal', away: sc.away || 'Opponent',
+    home: sc.home || tt[0] || 'Arsenal', away: sc.away || tt[1] || 'Opponent',
     hs: hsc, as: asc, text: (document.getElementById('lb-gfx-text') || {}).value || ''
   };
 }
@@ -3223,7 +3248,7 @@ lbUpdateGfxDetected();
   btn.addEventListener('click', function () {
     var cv = document.getElementById('lb-gfx-preview');
     if (typeof window.gdDrawGraphic !== 'function') { showMsg('lb-msg', 'Graphic tool did not load. Hard-refresh the page (Ctrl+Shift+R).', true); return; }
-    var go = function () { window.gdDrawGraphic(cv, lbGfxParams()); cv.style.display = 'block'; };
+    var go = function () { var pp = lbGfxParams(); var draw = function (p) { window.gdDrawGraphic(cv, p); cv.style.display = 'block'; }; if (window.gdPrepareGraphic) { window.gdPrepareGraphic(pp).then(draw, function () { draw(pp); }); } else { draw(pp); } };
     if (document.fonts && document.fonts.load) { document.fonts.load('700 120px Oswald').then(go, go); } else { go(); }
   });
 })();

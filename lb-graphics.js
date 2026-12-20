@@ -219,6 +219,39 @@
     }
     return '';
   }
+  function drawCrest(ctx, img, cx, cy, size) {
+    if (!img) return;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = 'rgba(255,255,255,.94)';
+    ctx.beginPath(); ctx.arc(cx, cy, size * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    var sc = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+    var w = img.naturalWidth * sc, h = img.naturalHeight * sc;
+    ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+    ctx.restore();
+  }
+  function loadCrest(name) {
+    return new Promise(function (res) {
+      var c = global.gdClubFind ? global.gdClubFind(name) : null;
+      if (!c) return res(null);
+      var im = new Image();
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; res(null); } }, 5000);
+      im.onload = function () { if (!done) { done = true; clearTimeout(t); res(im); } };
+      im.onerror = function () { if (!done) { done = true; clearTimeout(t); res(null); } };
+      im.src = (global.GD_CREST_BASE || '/crests/') + c.slug + '.png';
+    });
+  }
+  // adds the two badge images (when the clubs are known) to the options object
+  function prepare(o) {
+    o = o || {};
+    return Promise.all([loadCrest(o.home || 'Arsenal'), loadCrest(o.away || '')]).then(function (r) {
+      var p = {}; for (var k in o) p[k] = o[k];
+      p._hc = r[0]; p._ac = r[1];
+      return p;
+    });
+  }
   function draw(canvas, o) {
     var key = pickTheme(o), th = THEMES[key];
     var ctx = canvas.getContext('2d');
@@ -297,6 +330,8 @@
       ctx.fillStyle = th.ink;
       ctx.font = '700 ' + snum + 'px ' + FONT;
       ctx.fillText(String(o.hs), sx, y1);
+      var csz = compact ? 84 : 170, nw1 = ctx.measureText(String(o.hs)).width;
+      drawCrest(ctx, o._hc, sx - nw1 - csz * 0.62 - 24, y1 - snum * 0.36, csz);
       ctx.font = '600 38px ' + FONT;
       ctx.globalAlpha = .9;
       ctx.fillText(home, sx, y1 + 64);
@@ -304,18 +339,23 @@
       ctx.font = '700 ' + snum + 'px ' + FONT;
       var y2 = y1 + (compact ? 260 : 480);
       ctx.fillText(String(o.as), sx, y2);
+      var nw2 = ctx.measureText(String(o.as)).width;
+      drawCrest(ctx, o._ac, sx - nw2 - csz * 0.62 - 24, y2 - snum * 0.36, csz);
       ctx.font = '600 38px ' + FONT;
       ctx.globalAlpha = .9;
       ctx.fillText(away, sx, y2 + 64);
       ctx.restore();
     } else if (key === 'ko') {
+      drawCrest(ctx, o._hc, 520, 360, 230);
+      drawCrest(ctx, o._ac, 820, 360, 230);
       ctx.save();
       ctx.textAlign = 'right'; ctx.fillStyle = th.ink;
-      ctx.font = '700 120px ' + FONT;
+      var kpx = fitFont(ctx, home.length > away.length ? home : away, '700', 560, 120, 50);
+      ctx.font = '700 ' + kpx + 'px ' + FONT;
       ctx.fillText(home, W - 60, 900);
       ctx.font = '600 70px ' + FONT; ctx.globalAlpha = .85;
       ctx.fillText('VS', W - 60, 990);
-      ctx.globalAlpha = 1; ctx.font = '700 120px ' + FONT;
+      ctx.globalAlpha = 1; ctx.font = '700 ' + kpx + 'px ' + FONT;
       ctx.fillText(away, W - 60, 1110);
       ctx.restore();
     }
@@ -358,7 +398,7 @@
     ctx.fillStyle = '#ef0107'; ctx.fillText('DEN', 60 + gw, H - 56);
     ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.globalAlpha = .85;
     ctx.font = '600 34px ' + FONT;
-    ctx.fillText('LIVE  •  GUNNERSDEN.NET', W - 50, H - 56);
+    ctx.fillText('LIVE  \u2022  GUNNERSDEN.NET', W - 50, H - 56);
     ctx.restore();
 
     return canvas;
@@ -368,14 +408,15 @@
     var load = (global.document && document.fonts && document.fonts.load)
       ? Promise.all([document.fonts.load('700 120px Oswald'), document.fonts.load('600 40px Oswald')]).catch(function () {})
       : Promise.resolve();
-    return load.then(function () {
+    return load.then(function () { return prepare(o || {}); }).then(function (po) {
       var c = document.createElement('canvas');
-      draw(c, o || {});
+      draw(c, po);
       return new Promise(function (res, rej) {
         c.toBlob(function (b) { b ? res(b) : rej(new Error('Could not render graphic')); }, 'image/jpeg', 0.9);
       });
     });
   };
   global.gdDrawGraphic = draw;
+  global.gdPrepareGraphic = prepare;
   global.gdExtractGraphicText = extractText;
 })(window);
