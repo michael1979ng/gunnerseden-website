@@ -59,9 +59,13 @@
 
     // Show confirmation modal once when subscription is confirmed
     var _shown = false;
-    function _checkId(id) {
+    function _checkId(id, announce) {
       if (_shown || !id || id.indexOf('local-') === 0) return;
+      /* Only announce a brand-new subscription once per device. A page load that merely finds an existing subscription never shows the popup. */
+      var _seen = false;
+      try { _seen = !!localStorage.getItem('gd_sub_seen'); localStorage.setItem('gd_sub_seen', '1'); } catch (e) {}
       _shown = true;
+      if (_seen || !announce) return;
       var m = document.createElement('div');
       m.className = 'gd-subm'; m.onclick = function (e) { if (e.target === m) m.remove(); }; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px';
       m.innerHTML = '<div style="background:#1c1c1c;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:32px;max-width:380px;width:100%;text-align:center">'
@@ -73,7 +77,7 @@
       document.body.appendChild(m);
     }
     _checkId(OneSignal.User.PushSubscription.id);
-    OneSignal.User.PushSubscription.addEventListener('change', function(e) { _checkId(e.current.id); });
+    OneSignal.User.PushSubscription.addEventListener('change', function(e) { _checkId(e.current.id, true); });
   });
 </script>
 <meta name="robots" content="index, follow">
