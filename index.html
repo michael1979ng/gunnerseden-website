@@ -6113,6 +6113,29 @@ function renderMostRead() {
 #gd-install .gd-s{font-size:12.5px;color:#aaa;line-height:1.4;margin-top:2px}
 #gd-install .gd-go{background:#EF0107;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
 #gd-install .gd-x{background:none;border:0;color:#888;font-size:22px;line-height:1;cursor:pointer;padding:4px 6px}
+#gd-install .gd-ic,#gd-install .gd-tx{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gd-install .gd-ic{position:relative;transition:transform .15s}
+#gd-install .gd-ic:active{transform:scale(.92)}
+#gd-install .gd-ic:after{content:"";position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23EF0107' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7 11l5 5 5-5M5 20h14'/%3E%3C/svg%3E") center/13px no-repeat;border:2px solid #141414}
+#gd-guide{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .25s;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+#gd-guide.gd-show{opacity:1}
+#gd-guide .gd-card{background:#141414;color:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;border:1px solid rgba(255,255,255,.13);border-bottom:0;padding:22px 20px 26px;transform:translateY(40px);transition:transform .3s}
+#gd-guide.gd-show .gd-card{transform:translateY(0)}
+#gd-guide.gd-top{align-items:flex-start}
+#gd-guide.gd-top .gd-card{border-radius:0 0 20px 20px;border:1px solid rgba(255,255,255,.13);border-top:0;transform:translateY(-40px)}
+#gd-guide.gd-top.gd-show .gd-card{transform:translateY(0)}
+#gd-guide h3{margin:0 0 4px;font-size:19px;font-weight:800}
+#gd-guide .gd-sub{margin:0 0 16px;font-size:13px;color:#aaa}
+#gd-guide ol{list-style:none;margin:0 0 18px;padding:0;counter-reset:s}
+#gd-guide li{counter-increment:s;display:flex;gap:12px;align-items:center;font-size:15px;line-height:1.35;padding:9px 0;border-top:1px solid rgba(255,255,255,.07)}
+#gd-guide li:first-child{border-top:0}
+#gd-guide li:before{content:counter(s);flex:0 0 26px;height:26px;border-radius:50%;background:#EF0107;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+#gd-guide li svg{width:22px;height:22px;vertical-align:-5px;margin:0 2px;stroke:#4da3ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#gd-guide .gd-done{width:100%;background:#EF0107;color:#fff;border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:700;cursor:pointer}
+#gd-guide .gd-arrow{display:flex;justify-content:center;color:#4da3ff;margin-top:2px;animation:gdbob 1s ease-in-out infinite}
+#gd-guide .gd-arrow svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#gd-guide.gd-top .gd-arrow{order:-1;justify-content:flex-end;padding-right:18px;margin:0 0 6px}
+@keyframes gdbob{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}
 @media (max-width:600px){#gd-install{bottom:86px}}
 </style>
 <script>
@@ -6161,9 +6184,16 @@ function renderMostRead() {
       bar.innerHTML = '<div class="gd-ic"></div><div class="gd-tx"><div class="gd-t">Install Gunners Den</div><div class="gd-s"></div></div>' +
         (buttonText ? '<button type="button" class="gd-go"></button>' : '') + '<button type="button" class="gd-x" aria-label="Close">&times;</button>';
       bar.querySelector('.gd-s').textContent = subtitle;
-      if (buttonText) {
+      if (buttonText && onGo) {
         var go = bar.querySelector('.gd-go'); go.textContent = buttonText;
         go.addEventListener('click', onGo);
+        /* the icon and the text are tappable too, not just the button */
+        ['.gd-ic', '.gd-tx'].forEach(function (sel) {
+          var el = bar.querySelector(sel);
+          el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
+          el.addEventListener('click', onGo);
+          el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onGo(); } });
+        });
       }
       bar.querySelector('.gd-x').addEventListener('click', function () { remember(); hide(); });
       document.body.appendChild(bar);
@@ -6171,32 +6201,83 @@ function renderMostRead() {
     }
     function hide() { if (bar) { bar.classList.remove('gd-show'); var b = bar; bar = null; setTimeout(function () { b.remove(); }, 400); } }
 
+    var isIPad = /ipad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|TikTok|Snapchat|MicroMessenger/i.test(ua);
+    var SHARE = '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+    var DOTS = '<svg viewBox="0 0 24 24" style="stroke:none;fill:#fff"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+    var guide = null;
+
+    function closeGuide() { if (guide) { var g = guide; guide = null; g.classList.remove('gd-show'); setTimeout(function () { g.remove(); }, 300); } }
+
+    /* Step-by-step sheet. iPhone cannot be installed from a button (Apple blocks it), so this points the way. */
+    function openGuide(kind) {
+      if (guide) return;
+      var title, sub, steps;
+      if (inApp) {
+        title = 'Open in your browser first';
+        sub = 'This in-app browser cannot install apps.';
+        steps = ['Tap the <b>&bull;&bull;&bull;</b> or <b>Share</b> button in this app', 'Choose <b>Open in ' + (isIOS ? 'Safari' : 'Chrome') + '</b>', 'Then tap the install banner again'];
+      } else if (kind === 'ios') {
+        title = 'Add Gunners Den to your Home Screen';
+        sub = 'Takes 5 seconds. Needed for goal alerts on iPhone and iPad.';
+        steps = ['Tap the <b>Share</b> button ' + SHARE + (isIPad ? ' at the top of Safari' : ' at the bottom of Safari'),
+                 'Scroll down and tap <b>Add to Home Screen</b>', 'Tap <b>Add</b> in the top corner'];
+      } else {
+        title = 'Install Gunners Den';
+        sub = 'Adds the app to your Home Screen.';
+        steps = ['Tap the browser menu ' + DOTS, 'Tap <b>Install app</b> or <b>Add to Home screen</b>', 'Tap <b>Install</b> to confirm'];
+      }
+      guide = document.createElement('div');
+      guide.id = 'gd-guide';
+      guide.setAttribute('role', 'dialog');
+      guide.setAttribute('aria-label', title);
+      if (kind === 'ios' && isIPad && !inApp) guide.className = 'gd-top';
+      var arrow = (kind === 'ios' && !inApp)
+        ? '<div class="gd-arrow"><svg viewBox="0 0 24 24"><path d="' + (isIPad ? 'M12 20V5M6 11l6-6 6 6' : 'M12 4v15M6 13l6 6 6-6') + '"/></svg></div>' : '';
+      guide.innerHTML = '<div class="gd-card"><h3></h3><p class="gd-sub"></p><ol></ol><button type="button" class="gd-done">Got it</button></div>';
+      guide.querySelector('h3').textContent = title;
+      guide.querySelector('.gd-sub').textContent = sub;
+      guide.querySelector('ol').innerHTML = steps.map(function (s) { return '<li><span>' + s + '</span></li>'; }).join('');
+      var card = guide.querySelector('.gd-card');
+      if (arrow) { if (isIPad) { card.insertAdjacentHTML('afterbegin', arrow); } else { card.insertAdjacentHTML('beforeend', arrow); } }
+      guide.addEventListener('click', function (ev) { if (ev.target === guide) closeGuide(); });
+      guide.querySelector('.gd-done').addEventListener('click', function () { closeGuide(); hide(); remember(); });
+      document.body.appendChild(guide);
+      setTimeout(function () { guide.classList.add('gd-show'); }, 40);
+    }
+
+    /* Android / Chrome: a tap runs the real install prompt. No prompt available -> show the menu steps. */
+    function androidGo() {
+      if (deferred) {
+        var d = deferred; deferred = null;
+        d.prompt();
+        d.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { hide(); } else { remember(); hide(); } });
+      } else { openGuide('android'); }
+    }
+    function iosGo() { openGuide('ios'); }
+
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       deferred = e;
       setTimeout(function () {
         whenReady(function () {
-          build('News, live blogs and goal alerts on your home screen. Works offline.', 'Install', function () {
-            if (!deferred) return;
-            deferred.prompt();
-            deferred.userChoice.then(function (r) { if (r && r.outcome !== 'accepted') remember(); deferred = null; hide(); });
-          });
+          build('News, live blogs and goal alerts on your home screen. Works offline.', 'Install', androidGo);
         });
       }, 15000);
     });
-    window.addEventListener('appinstalled', function () { remember(); hide(); });
+    window.addEventListener('appinstalled', function () { remember(); hide(); closeGuide(); });
 
     if (isIOS) {
       setTimeout(function () {
         whenReady(function () {
-          build('Tap the Share button, then "Add to Home Screen". Needed for goal alerts on iPhone.', '', null);
+          build('Tap here to add it to your Home Screen. Needed for goal alerts on iPhone.', 'Add', iosGo);
         });
       }, 20000);
     }
     window.gdShowInstall = function () {
       try { localStorage.removeItem(KEY); } catch (e) {}
-      if (deferred) { build('Breaking news, live blogs and alerts on your home screen.', 'Install', function () { deferred.prompt(); }); }
-      else if (isIOS) { build('Tap the Share button, then "Add to Home Screen".', '', null); }
+      if (isIOS) { build('Tap here to add it to your Home Screen.', 'Add', iosGo); }
+      else { build('Breaking news, live blogs and alerts on your home screen.', 'Install', androidGo); }
     };
   } catch (err) {}
 })();
