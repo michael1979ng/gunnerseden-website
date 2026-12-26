@@ -63,12 +63,12 @@
       if (_shown || !id || id.indexOf('local-') === 0) return;
       _shown = true;
       var m = document.createElement('div');
-      m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px';
+      m.className = 'gd-subm'; m.onclick = function (e) { if (e.target === m) m.remove(); }; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px';
       m.innerHTML = '<div style="background:#1c1c1c;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:32px;max-width:380px;width:100%;text-align:center">'
         + '<div style="font-size:36px;margin-bottom:12px">🔔</div>'
         + '<h3 style="color:#fff;font-family:Oswald,sans-serif;font-size:20px;margin:0 0 10px">You\'re subscribed!</h3>'
         + '<p style="color:#aaa;font-size:14px;line-height:1.6;margin:0 0 22px">You\'ll now get instant alerts whenever new Arsenal news drops on Gunners Den.</p>'
-        + '<button onclick="this.closest(\'div[style]\').remove()" style="background:#EF0107;color:#fff;border:none;border-radius:6px;padding:12px 32px;font-size:14px;font-weight:700;cursor:pointer;width:100%">Got it</button>'
+        + '<button onclick="this.closest(\'.gd-subm\').remove()" style="background:#EF0107;color:#fff;border:none;border-radius:6px;padding:12px 32px;font-size:14px;font-weight:700;cursor:pointer;width:100%">Got it</button>'
         + '</div>';
       document.body.appendChild(m);
     }
