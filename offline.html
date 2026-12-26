@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<meta name="robots" content="noindex">
+<title>Offline | Gunners Den</title>
+<style>
+  :root{--red:#EF0107;--bk:#080808;--d2:#141414;--d3:#1c1c1c;--gr:#888;--gr2:#aaa;--bdr:rgba(255,255,255,.13)}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bk);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:36px 16px}
+  .logo{width:84px;height:84px;border-radius:20px;background:var(--red) url(/icons/icon-192.png) center/cover}
+  h1{font-size:24px;margin:22px 0 8px;text-align:center}
+  p{color:var(--gr2);text-align:center;max-width:420px;line-height:1.55;margin:0 0 20px}
+  button{background:var(--red);color:#fff;border:0;border-radius:8px;padding:12px 22px;font-size:15px;font-weight:700;cursor:pointer}
+  #recent{width:100%;max-width:520px;margin-top:34px}
+  #recent h2{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--gr);margin:0 0 10px}
+  #recent a{display:block;background:var(--d2);border:1px solid var(--bdr);border-radius:8px;padding:13px 14px;margin-bottom:8px;color:#fff;text-decoration:none;font-size:15px;line-height:1.35}
+  #recent a:active{background:var(--d3)}
+</style>
+</head>
+<body>
+  <div class="logo" role="img" aria-label="Gunners Den"></div>
+  <h1>You're offline</h1>
+  <p>No signal right now. Pages you've already opened are saved below, and the rest will load again as soon as you're back online.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+  <div id="recent" hidden>
+    <h2>Recently read</h2>
+    <div id="list"></div>
+  </div>
+<script>
+(function () {
+  if (!('caches' in window)) return;
+  caches.keys().then(function (keys) {
+    var name = keys.filter(function (k) { return /-pages$/.test(k); })[0];
+    if (!name) return;
+    return caches.open(name).then(function (c) {
+      return c.keys().then(function (reqs) {
+        var items = reqs.filter(function (r) {
+          var u = new URL(r.url);
+          return u.pathname !== '/' || u.searchParams.has('article');
+        }).slice(-10).reverse();
+        if (!items.length) return;
+        return Promise.all(items.map(function (r) {
+          return c.match(r).then(function (res) { return res ? res.text() : ''; }).then(function (t) {
+            var m = t.match(/<title>([^<]*)<\/title>/i);
+            var title = m ? m[1].replace(/\s*[|\u2013-]\s*Gunners Den.*$/i, '').trim() : r.url;
+            return { url: r.url, title: title };
+          });
+        })).then(function (rows) {
+          var list = document.getElementById('list');
+          rows.forEach(function (row) {
+            var a = document.createElement('a');
+            a.href = row.url;
+            a.textContent = row.title;
+            list.appendChild(a);
+          });
+          document.getElementById('recent').hidden = false;
+        });
+      });
+    });
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>
