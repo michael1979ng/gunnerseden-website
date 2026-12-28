@@ -2192,6 +2192,14 @@ function renderLeagueTable() {
 }
 
 // ── Featured & News Grids ──────────────────────────────────
+function gdByline(a) {
+  // Site articles are credited to the founder (same rule as the static article pages); fan articles keep the contributor's own name.
+  try {
+    var fl = (window.siteState && siteState.fanArticles) || [];
+    if (a && fl.some(function (f) { return String(f.id) === String(a.id); })) return a.author || '';
+  } catch (e) {}
+  return 'Michael Eseigbe';
+}
 function makeArticleCard(art) {
   var div = document.createElement('div');
   div.className = 'card';
@@ -2204,7 +2212,7 @@ function makeArticleCard(art) {
     + '</div>'
     + '<div class="card-body">'
       + '<div class="card-title">' + art.title + '</div>'
-      + '<div class="card-meta"><span>' + (art.date||'') + '</span><span>' + (art.author||'') + '</span></div>'
+      + '<div class="card-meta"><span>' + (art.date||'') + '</span><span>' + gdByline(art) + '</span></div>'
       + '<div class="card-ex">' + (art.excerpt||'') + '</div>'
     + '</div>';
   return div;
@@ -3383,7 +3391,7 @@ function renderCard(art, container) {
     '</div>' +
     '<div class="card-body">' +
       '<div class="card-title">' + art.title + '</div>' +
-      '<div class="card-meta"><span>' + (art.date||'') + '</span><span>' + (art.author||'') + '</span></div>' +
+      '<div class="card-meta"><span>' + (art.date||'') + '</span><span>' + gdByline(art) + '</span></div>' +
       '<div class="card-ex">' + (art.excerpt||'') + '</div>' +
     '</div>';
   container.appendChild(div);
@@ -4786,7 +4794,7 @@ function openArticle(id) {
       image: [pickImage(art)],
       datePublished: art.date ? art.date + 'T00:00:00Z' : new Date().toISOString(),
       dateModified:  art.updated || (art.date ? art.date + 'T00:00:00Z' : new Date().toISOString()),
-      author: { '@type': 'Person', name: art.author || 'Gunners Den' },
+      author: { '@type': 'Person', name: gdByline(art) || 'Gunners Den' },
       publisher: { '@type': 'Organization', name: 'Gunners Den', logo: { '@type': 'ImageObject', url: 'https://gunnersden.net/favicon.ico' } },
       url: _currentShareUrl,
       mainEntityOfPage: { '@type': 'WebPage', '@id': _currentShareUrl },
@@ -4834,7 +4842,7 @@ function openArticle(id) {
   document.getElementById('artContent').innerHTML = _gdV3 ||
     '<div class="art-tag">' + (art.cat||'') + '</div>' +
     '<h1 class="art-h1">' + (art.title||'') + '</h1>' +
-    '<div class="art-meta"><span>' + (art.date||'') + '</span><span>' + (art.author||'') + '</span><span>Gunners Den</span></div>' +
+    '<div class="art-meta"><span>' + (art.date||'') + '</span><span>' + gdByline(art) + '</span><span>Gunners Den</span></div>' +
     shareBar +
     // Cover image: show at top UNLESS [img1] marker is used in body
     (art.image && !(art.body||'').includes('[img1]')
@@ -5942,7 +5950,7 @@ function renderLatestNewsCarousel() {
       + '<div class="lnc-content">'
         + '<div class="lnc-cat">' + esc(a.cat || 'News') + '</div>'
         + '<div class="lnc-title">' + esc(a.title || '') + '</div>'
-        + '<div class="lnc-meta">' + esc(a.date || '') + (a.author ? ' &middot; ' + esc(a.author) : '') + '</div>'
+        + '<div class="lnc-meta">' + esc(a.date || '') + ' &middot; ' + esc(gdByline(a)) + '</div>'
       + '</div>'
     + '</div>';
   }).join('');

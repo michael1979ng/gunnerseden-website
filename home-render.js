@@ -225,7 +225,7 @@
     if (p.stands.length) {
       h += '<section class="hv3-band"><div class="hv3-wrap">' + sec('From the stands') + '<div class="hv3-ops">' +
         p.stands.map(function (a) {
-          return link(a, 'hv3-op', '<q>' + esc(cut(a.title, 105)) + '</q><span>' + esc(a.author || 'Gunners Den') + '</span>');
+          return link(a, 'hv3-op', '<q>' + esc(cut(a.title, 105)) + '</q><span>' + esc('Michael Eseigbe') + '</span>');
         }).join('') + '</div></div></section>';
     }
 

@@ -138,7 +138,7 @@ function renderCard(art) {
     + '</div>'
     + '<div class="card-body">'
     + '<div class="card-title">' + esc(art.title || '') + '</div>'
-    + '<div class="card-meta"><span>' + esc(art.date || '') + '</span><span>' + esc(art.author || '') + '</span></div>'
+    + '<div class="card-meta"><span>' + esc(art.date || '') + '</span><span>' + esc('Michael Eseigbe') + '</span></div>'
     + '<div class="card-ex">' + esc(art.excerpt || '') + '</div>'
     + '</div></div>';
 }

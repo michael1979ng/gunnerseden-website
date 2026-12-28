@@ -172,14 +172,20 @@
         '<span class="gdv3-cat">' + esc(a.cat || 'News') + '</span><b>' + esc(cut(a.title, 84)) + '</b>');
     }).join('');
 
-    var who = art.author && !/^gunners?\s?den$/i.test(art.author) ? esc(art.author) : 'Gunners Den';
+    var fanList = (window.siteState && siteState.fanArticles) || [];
+    var isFanArt = fanList.some(function (f) { return String(f.id) === String(art.id); });
+    var who = isFanArt
+      ? (art.author && !/^gunners?\s?den$/i.test(art.author) ? esc(art.author) : 'Gunners Den')
+      : '<a rel="author" style="color:inherit;text-decoration:none" href="/author/michael-eseigbe/">Michael Eseigbe</a>';
+    var whoAv = isFanArt ? 'https://gunnersden.net/logo.jpg' : '/author/michael-eseigbe.jpg';
+    var whoAlt = isFanArt ? '' : 'Michael Eseigbe';
     return '<div class="gdv3">' +
       '<article class="gdv3-main">' +
         '<nav class="gdv3-crumb" aria-label="Breadcrumb"><a href="#" onclick="closeReader();return false">Home</a><span>›</span>' +
         '<a href="#" onclick="closeReader();showPage(\'' + route + '\',document.querySelectorAll(\'.nl\')[' + rt[1] + ']);return false">' + rt[0] + '</a><span>›</span><span>' + esc(cat) + '</span></nav>' +
         '<span class="gdv3-label">' + esc(cat) + '</span>' +
         '<h1 class="gdv3-h1">' + (art.title || '') + '</h1>' +
-        '<div class="gdv3-by"><img class="gdv3-av" src="https://gunnersden.net/logo.jpg" alt="" width="40" height="40"><span><b>' + who + '</b>, Editorial</span>' +
+        '<div class="gdv3-by"><img class="gdv3-av" src="' + whoAv + '" alt="' + whoAlt + '" width="40" height="40"><span><b>' + who + '</b>, Editorial</span>' +
         '<span class="gdv3-dt">Published: ' + st.pub + '</span>' + (st.upd ? '<span class="gdv3-dt">Updated: ' + st.upd + '</span>' : '') + '</div>' +
         hero +
         '<div class="gdv3-sharerow">' + h.shareHtml + (wa ? '<a class="gdv3-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">' + GDIcons.svg('whatsapp', 16) + 'Join our WhatsApp channel</a>' : '') + '</div>' +
