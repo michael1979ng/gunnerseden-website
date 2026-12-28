@@ -4611,7 +4611,7 @@ function renderFanGrid() {
       '</div>' +
       '<div class="card-body">' +
         '<div class="card-title">' + a.title + '</div>' +
-        '<div class="card-meta"><span>' + (a.date||'') + '</span><span>' + (a.author||'') + '</span></div>' +
+        '<div class="card-meta"><span>' + (a.date||'') + '</span><span>' + gdByline(a) + '</span></div>' +
         '<div class="card-ex">' + (a.excerpt||'') + '</div>' +
       '</div>';
     g.appendChild(div);
