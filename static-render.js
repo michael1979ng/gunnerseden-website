@@ -14,6 +14,50 @@
   var SITE_URL = 'https://gunnersden.net';
   var SHARE_URL = 'https://share.gunnersden.net';
   var SITE_NAME = 'Gunners Den';
+
+  // Named authors who get a full schema.org Person (url + sameAs) and a linked byline.
+  // Add LinkedIn, GitHub etc. to sameAs ONLY for profiles this person actually runs.
+  // liases are lower-case misspellings seen in the CMS that belong to the same person.
+  var AUTHOR_PROFILES = {
+    'michael eseigbe': {
+      name: 'Michael Eseigbe',
+      slug: 'michael-eseigbe',
+      jobTitle: 'Founder & Arsenal Football Writer',
+      image: '/author/michael-eseigbe.jpg',
+      sameAs: ['https://x.com/TheGunnersD3n', 'https://x.com/Gunnersd3n'],
+      aliases: ['michael eseigb', 'michael eseige']
+    }
+  };
+  function authorProfile(n) {
+    var k = String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    for (var key in AUTHOR_PROFILES) {
+      if (k === key || AUTHOR_PROFILES[key].aliases.indexOf(k) > -1) return AUTHOR_PROFILES[key];
+    }
+    return null;
+  }
+  // House bylines (and the misspellings seen in the CMS) are the Organization, never a made-up Person.
+  var HOUSE_NAMES = ['gunnersden', 'gunnerden', 'gunnrsden', 'gunnerseden', 'gummersden', 'gunnersdeneditorial'];
+  function isHouseName(n) { var k = String(n || '').toLowerCase().replace(/[^a-z]/g, ''); return HOUSE_NAMES.indexOf(k) > -1 || /^gunners?den$/.test(k); }
+  // OPTIONAL: set to a key of AUTHOR_PROFILES (e.g. 'michael eseigbe') to credit house-byline articles to that
+  // person in both the visible byline and the JSON-LD. Leave '' to keep them credited to the Gunners Den Organization.
+  var HOUSE_BYLINE_PERSON = 'michael eseigbe';
+  // true = every article is credited to HOUSE_BYLINE_PERSON, whatever the CMS author field says.
+  var CREDIT_ALL_TO_HOUSE_PERSON = true;
+  function authorUrl(p) { return SITE_URL + '/author/' + p.slug + '/'; }
+  function authorNode(name) {
+    var p = authorProfile(name);
+    if (!p) return { '@type': 'Person', 'name': name };
+    return { '@type': 'Person', '@id': authorUrl(p) + '#person', 'name': p.name, 'jobTitle': p.jobTitle, 'image': SITE_URL + p.image, 'url': authorUrl(p), 'sameAs': p.sameAs,
+      'worksFor': { '@type': 'Organization', 'name': SITE_NAME, 'url': SITE_URL + '/' } };
+  }
+  function bylineAvatar(name) {
+    var p = authorProfile(name);
+    return p ? '<img class="av" src="' + p.image + '" alt="' + esc(p.name) + '" width="40" height="40">' : '<img class="av" src="/logo.jpg" alt="" width="40" height="40">';
+  }
+  function bylineName(name) {
+    var p = authorProfile(name);
+    return p ? '<a rel="author" style="color:inherit;text-decoration:none" href="/author/' + p.slug + '/">' + esc(p.name) + '</a>' : esc(name || SITE_NAME);
+  }
   var FALLBACK_IMAGE = SITE_URL + '/og-image.png';
   var THIN_WORDS = 150;
   var CSS_V = '1';
@@ -179,12 +223,14 @@
     if (!desc) desc = title;
     if (desc.length > 160) desc = desc.slice(0, 157).replace(/\s+\S*$/, '') + '…';
     var ogImg = img(a.image || FALLBACK_IMAGE, 1200, 630);
-    var author = a.author && !/^gunners?\s?den$/i.test(a.author) ? a.author : '';
+    var author = a.author && !isHouseName(a.author) ? a.author : '';
+    if (CREDIT_ALL_TO_HOUSE_PERSON && HOUSE_BYLINE_PERSON && AUTHOR_PROFILES[HOUSE_BYLINE_PERSON]) author = AUTHOR_PROFILES[HOUSE_BYLINE_PERSON].name;
+    if (!author && HOUSE_BYLINE_PERSON && AUTHOR_PROFILES[HOUSE_BYLINE_PERSON]) author = AUTHOR_PROFILES[HOUSE_BYLINE_PERSON].name;
 
     var ld = {
       '@context': 'https://schema.org', '@type': 'NewsArticle',
       'headline': title.slice(0, 110), 'description': desc, 'image': [cleanImage(a.image || FALLBACK_IMAGE)],
-      'author': author ? { '@type': 'Person', 'name': author } : { '@type': 'Organization', 'name': SITE_NAME, 'url': SITE_URL + '/' },
+      'author': author ? authorNode(author) : { '@type': 'Organization', 'name': SITE_NAME, 'url': SITE_URL + '/' },
       'publisher': { '@type': 'Organization', 'name': SITE_NAME, 'logo': { '@type': 'ImageObject', 'url': SITE_URL + '/logo.jpg' } },
       'mainEntityOfPage': { '@type': 'WebPage', '@id': url }, 'articleSection': cat, 'inLanguage': 'en-GB', 'isAccessibleForFree': true
     };
@@ -239,7 +285,7 @@
     var main = '<main class="art"><article>\n'
       + '<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span>›</span><span>' + esc(cat) + '</span></nav>\n'
       + '<span class="label">' + esc(cat) + '</span>\n<h1>' + esc(title) + '</h1>\n'
-      + '<div class="by"><img class="av" src="/logo.jpg" alt="" width="40" height="40"><span><b>' + esc(author || SITE_NAME) + '</b>, Editorial</span>'
+      + '<div class="by">' + bylineAvatar(author) + '<span><b>' + bylineName(author) + '</b>, Editorial</span>'
       + (st.pub ? '<span class="dt">Published: ' + esc(st.pub) + '</span>' : '') + (st.upd ? '<span class="dt">Updated: ' + esc(st.upd) + '</span>' : '') + '</div>\n'
       + hero + '\n' + shareRow(url, title) + '\n' + topVideo + '\n'
       + (a.excerpt ? '<p class="stand">' + esc(a.excerpt) + '</p>\n' : '')
