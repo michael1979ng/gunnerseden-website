@@ -295,6 +295,15 @@ async function main() {
     urls.push('  <url><loc>' + SITE_URL + articleUrl(slug) + '</loc><lastmod>' + date + '</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>');
   });
   urls.splice(1, 0, '  <url><loc>' + SITE_URL + '/archive.html</loc><lastmod>' + today + '</lastmod><changefreq>daily</changefreq><priority>0.6</priority></url>');
+  // GD-STATIC-PAGES: hand-written pages (About, author profile) that live outside the CMS.
+  // lastmod is the date each page was last edited by hand; bump it when you change the page.
+  [
+    { file: 'about/index.html', url: '/about/', lastmod: '2026-12-28', priority: '0.7' },
+    { file: 'author/michael-eseigbe/index.html', url: '/author/michael-eseigbe/', lastmod: '2026-12-28', priority: '0.6' }
+  ].forEach(function (p, i) {
+    if (!fs.existsSync(p.file)) return;
+    urls.splice(2 + i, 0, '  <url><loc>' + SITE_URL + p.url + '</loc><lastmod>' + p.lastmod + '</lastmod><changefreq>monthly</changefreq><priority>' + p.priority + '</priority></url>');
+  });
   var sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + urls.join('\n') + '\n</urlset>';
