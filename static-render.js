@@ -272,6 +272,7 @@
       + '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
       + '<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,700..900&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">\n'
       + '<link rel="stylesheet" href="/news.css?v=' + CSS_V + '">\n'
+      + '<style>@media(max-width:560px){.top nav a:nth-child(3){display:none}}</style>\n'
       + '<script async src="https://www.googletagmanager.com/gtag/js?id=G-MQ33J2G6TG"></script>\n'
       + '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8388193608953143" crossorigin="anonymous" data-overlays="none"></script>\n'
       + '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","G-MQ33J2G6TG");</script>\n'
@@ -279,7 +280,7 @@
   + '</head>\n<body>\n';
 
     var bar = '<header class="top"><a class="brand" href="/"><img src="/logo.jpg" alt="" width="40" height="40"><span>GUNNERS<em>DEN</em></span></a>'
-      + '<nav aria-label="Main"><a href="/">Home</a><a href="/archive.html">All articles</a></nav>'
+      + '<nav aria-label="Main"><a href="/">Home</a><a href="/archive.html">All articles</a><a href="/about/">About</a></nav>'
       + '<div class="soc">' + iconLink('x', 'https://x.com/TheGunnersD3n', 'X') + iconLink('instagram', 'https://instagram.com/the.GunnersDen', 'Instagram') + iconLink('youtube', 'https://youtube.com/@GunnersDen', 'YouTube') + iconLink('facebook', 'https://facebook.com/gunnersd3n', 'Facebook') + '</div></header>\n';
 
     var main = '<main class="art"><article>\n'
@@ -293,7 +294,7 @@
       + shareRow(url, title) + '\n</article>\n'
       + (more ? '<section class="more"><h2>Keep reading</h2><div class="mg">' + more + '</div></section>\n' : '')
       + '</main>\n'
-      + '<footer class="foot"><p><a href="/">Gunners Den</a> is an independent Arsenal fan site and is not affiliated with Arsenal Football Club.</p><p><a href="/">Home</a> · <a href="/archive.html">All articles</a></p></footer>\n'
+      + '<footer class="foot"><p><a href="/">Gunners Den</a> is an independent Arsenal fan site and is not affiliated with Arsenal Football Club.</p><p><a href="/">Home</a> · <a href="/archive.html">All articles</a> · <a href="/about/">About us</a></p></footer>\n'
       + '<script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>\n</body>\n</html>\n';
 
     return { slug: slug, html: head + bar + main, thin: thin, lastmod: st.updIso ? st.updIso.slice(0, 10) : (st.pubIso ? st.pubIso.slice(0, 10) : ''), title: title };
