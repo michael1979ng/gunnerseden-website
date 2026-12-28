@@ -229,7 +229,8 @@
       + '<script async src="https://www.googletagmanager.com/gtag/js?id=G-MQ33J2G6TG"></script>\n'
       + '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8388193608953143" crossorigin="anonymous" data-overlays="none"></script>\n'
       + '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","G-MQ33J2G6TG");</script>\n'
-      + '</head>\n<body>\n';
+      + '<!-- GD-HEYCATCH:start -->\n<script type=\"module\">\nimport { analytics } from \'https://esm.sh/@heycatch/sdk@0.8.6\';\nanalytics.init({ projectKey: \'hck_pk_C90lY6hT7j8SZHB3jCR9CAY4qh1nIFNJ\', requestBatching: false, install: { framework: \'web\', agent: \'claude-code\' } });\nwindow.gdTrack = function (name, props) { try { analytics.trackEvent(name, props); } catch (e) {} };\n</script>\n<!-- GD-HEYCATCH:end -->\n'
+  + '</head>\n<body>\n';
 
     var bar = '<header class="top"><a class="brand" href="/"><img src="/logo.jpg" alt="" width="40" height="40"><span>GUNNERS<em>DEN</em></span></a>'
       + '<nav aria-label="Main"><a href="/">Home</a><a href="/archive.html">All articles</a></nav>'

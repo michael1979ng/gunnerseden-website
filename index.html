@@ -986,6 +986,17 @@ body .art-reader{max-width:none;margin:0;padding:0;background:#0F1217;color:#E8E
 /* ===== /UI kit ===== */
 </style>
 <script src="/clubs.js?v=1"></script>
+<!-- GD-HEYCATCH:start -->
+<script type="module">
+import { analytics } from 'https://esm.sh/@heycatch/sdk@0.8.6';
+analytics.init({
+  projectKey: 'hck_pk_C90lY6hT7j8SZHB3jCR9CAY4qh1nIFNJ',
+  requestBatching: false,
+  install: { framework: 'web', agent: 'claude-code' },
+});
+window.gdTrack = function (name, props) { try { analytics.trackEvent(name, props); } catch (e) {} };
+</script>
+<!-- GD-HEYCATCH:end -->
 <!-- GD-PWA-HEAD:start -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#080808">
@@ -5512,6 +5523,7 @@ function registerSub() {
   subs.push(sub);
   saveSubscribers(subs);
   setCurrentSub(sub);
+  try { if (window.gdTrack) window.gdTrack('signup_completed'); } catch (e) {}
   msg.style.color = '#4CAF50';
   msg.textContent = 'Welcome to Gunners Den, ' + first + '!';
   updateSubUI();
